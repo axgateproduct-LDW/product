@@ -611,7 +611,9 @@ $('#listCols').addEventListener('click',async e=>{const b=e.target.closest('[dat
 $('#listCols').addEventListener('submit',async e=>{e.preventDefault();const f=e.target.closest('[data-add]');const v=f.querySelector('input').value.trim();if(!v)return;const ls=L();const k=f.dataset.add;if(ls[k].includes(v))return;await saveCfg({lists:{...ls,[k]:[...ls[k],v]},min:C.min||{}})});
 
 /* ---------- 내보내기 ---------- */
-function dl(name,data,type){const b=new Blob([data],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+function dl(name,data,type){
+  if(window.AndroidApp&&AndroidApp.save){let b64;if(typeof data==='string')b64=enc(data);else{const u=new Uint8Array(data);let r='';for(let i=0;i<u.length;i+=0x8000)r+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));b64=btoa(r)}AndroidApp.save(name,b64,type);return}
+  const b=new Blob([data],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 $('#exportBtn').addEventListener('click',async()=>{
   const m=$('#exportMsg');
   if(!window.XLSX){m.textContent='엑셀 모듈을 불러오는 중입니다. 잠시 후 다시 눌러 주세요.';return}
