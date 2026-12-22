@@ -1374,11 +1374,13 @@
    "cat": "Memory",
    "date": "2026-02-05",
    "loc": "엑스게이트",
-   "maker": "ADATA",
+   "maker": "삼성",
    "name": "DDR4 32GB UDIMM",
    "note": "AXGATE-IPS-4000S 제품 전환 후 판매",
    "purpose": "판매용",
-   "qty": 4
+   "qty": 4,
+   "by": "LDW",
+   "at": "2026-12-22T07:47:48.063Z"
   },
   "u0004": {
    "cat": "Memory",
