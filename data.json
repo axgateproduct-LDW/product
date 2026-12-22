@@ -3669,6 +3669,18 @@
    "note": "TMS-1000S 1대 제품 판매",
    "by": "admin",
    "at": "2026-12-22T02:12:50.264Z"
+  },
+  "umxyelvri8ec2": {
+   "date": "2026-12-21",
+   "loc": "엑스게이트",
+   "name": "DDR5 ECC-REG 16GB(5600)",
+   "cat": "Memory",
+   "maker": "ADATA",
+   "qty": 16,
+   "purpose": "내부용",
+   "note": "AXGATE-NF-8100 테스트 장비",
+   "by": "LDW",
+   "at": "2026-12-22T07:50:12.750Z"
   }
  },
  "config": {
