@@ -1,0 +1,14 @@
+plugins { id "com.android.application" }
+android {
+    namespace "com.axgate.parts"
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.axgate.parts"
+        minSdk 23
+        targetSdk 34
+        versionCode 3
+        versionName "1.2"
+    }
+    buildTypes { release { minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}
