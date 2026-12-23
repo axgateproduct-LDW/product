@@ -3737,6 +3737,11 @@
    "id": "LDW",
    "name": "이동완",
    "role": "admin"
+  },
+  {
+   "id": "rowan",
+   "name": "김은진",
+   "role": "user"
   }
  ]
 }
