@@ -420,7 +420,7 @@ function rStock(its){
     <td class="n">${fmt(i.inQ)}</td><td class="n">${fmt(i.used)}</td><td class="n"><span class="big">${fmt(i.stock)}</span></td>
     <td class="n">${i.pend?fmt(i.pend):''}</td><td class="n">${i.min===null?'<span class="muted">–</span>':fmt(i.min)}</td>
     <td>${i.st?`<span class="tag ${ST[i.st][0]}">${ST[i.st][1]}</span>`:''}</td>
-    <td><button class="btn ghost sm" data-use="${esc(i.k)}">사용</button></td></tr>`).join('')
+    <td>${isAdmin()?`<button class="btn ghost sm" data-use="${esc(i.k)}">사용</button>`:''}</td></tr>`).join('')
     :`<tr><td colspan="11" class="empty">${loaded.o?'조건에 맞는 품목이 없습니다.':'불러오는 중…'}</td></tr>`;
   $('#sumStock').innerHTML=`<span>품목 <b>${rows.length}</b></span><span>현재고 합계 <b>${fmt(rows.reduce((s,i)=>s+Math.max(i.stock,0),0))}</b> 개</span><span>행을 누르면 입출고 이력과 안전재고 설정이 열립니다.</span>`;
 }
@@ -567,10 +567,10 @@ function itemView(k){
    <div class="minrow"><label class="muted">안전재고 (이 수량 이하면 알림)<br><input type="number" id="mMin" min="0" value="${it.min===null?'':it.min}"></label><button class="btn sm" id="mSave">저장</button></div>
    <div class="hist"><table class="stack"><thead><tr><th>날짜</th><th>구분</th><th class="n">수량</th><th class="n">잔량</th><th>내용</th></tr></thead><tbody>
    ${ev.slice().reverse().map(e=>`<tr><td>${esc(e.d)}</td><td>${e.t==='입고'?'<b>입고</b>':'사용'}</td><td class="n">${e.q>0?'+':''}${fmt(e.q)}</td><td class="n"${e.b<0?' style="color:var(--red);font-weight:700"':''}>${fmt(e.b)}</td><td class="w" style="font-size:14px">${esc(e.n)}</td></tr>`).join('')}</tbody></table></div>
-   <div class="acts"><button class="btn ghost" data-close>닫기</button><button class="btn ghost" id="mOrd">이 품목 발주</button><button class="btn red" id="mUse">사용 등록</button></div>`);
+   <div class="acts"><button class="btn ghost" data-close>닫기</button><button class="btn ghost" id="mOrd">이 품목 발주</button>${isAdmin()?'<button class="btn red" id="mUse">사용 등록</button>':''}</div>`);
   if(!isAdmin()){$('#mSave').disabled=true;$('#mMin').disabled=true;$('#mSave').title='관리자만 바꿀 수 있습니다'}
   $('#mSave').onclick=async()=>{const v=$('#mMin').value;const next={lists:L(),min:{...(C.min||{})}};if(v==='')delete next.min[it.k];else next.min[it.k]=num(v);if(await saveCfg(next,`안전재고: ${it.name} ${v===''?'해제':v}`))toast('안전재고를 저장했습니다.')};
-  $('#mUse').onclick=()=>{close();goUse(it)};
+  if($('#mUse'))$('#mUse').onclick=()=>{close();goUse(it)};
   $('#mOrd').onclick=()=>{orderForm(null);$('#fName').value=it.name;$('#fLoc').value=it.loc;$('#fCat').value=it.cat;$('#fMk').value=it.maker};
 }
 function goUse(it){location.hash='#usage';st.view='usage';render();$('#qLoc').value=it.loc;$('#qName').value=it.name;qMkFill();$('#qMk').value=it.maker;rUsage(items());$('#qQty').focus()}
