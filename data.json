@@ -3729,11 +3729,6 @@
  },
  "users": [
   {
-   "id": "admin",
-   "name": "관리자",
-   "role": "admin"
-  },
-  {
    "id": "김은진",
    "name": "김은진",
    "role": "user"
