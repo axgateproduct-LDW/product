@@ -47,6 +47,7 @@ header{border-top:10px solid var(--ink)}
 nav.tabs{display:flex;gap:0;overflow-x:auto;border-bottom:3px solid var(--ink);position:sticky;top:0;background:var(--bg);z-index:5}
 nav.tabs a{flex:none;padding:14px 18px 12px;color:var(--ink);text-decoration:none;font-weight:700;border-bottom:5px solid transparent;margin-bottom:-3px}
 nav.tabs a[aria-current=page]{border-color:var(--red);color:var(--red)}
+@media(max-width:640px){nav.tabs a{flex:1 1 0;text-align:center;white-space:nowrap;padding:13px 2px 11px;font-size:clamp(12px,3.4vw,16px);letter-spacing:-.02em}}
 </style>
 <header>
   <div class="wrap">
