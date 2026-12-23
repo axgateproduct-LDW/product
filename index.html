@@ -447,6 +447,7 @@ function rOrders(){
   $('#sumOrd').innerHTML=`<span>발주 <b>${rows.length}</b> 건</span><span>공급가액 합계(취소 제외) <b>${fmt(Math.round(live.reduce((s,o)=>s+(o.price?num(o.qty)*num(o.price):0),0)))}</b> 원</span><span>입고·계산서 칸을 누르면 바로 바뀝니다.</span>`;
 }
 function rUsage(its){
+  $('#qForm').style.display=isAdmin()?'':'none';
   const all=[...U.values()];
   const mons=[...new Set(all.map(u=>(u.date||'').slice(0,7)).filter(Boolean))].sort().reverse();
   opts($('#uMon'),mons,'전체 기간',st.um);
@@ -455,7 +456,7 @@ function rUsage(its){
   const rows=all.filter(u=>(!st.um||(u.date||'').startsWith(st.um))&&(!st.ul||u.loc===st.ul)&&hit(u.name,st.uq))
     .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||String(b.id).localeCompare(String(a.id)));
   const show=rows.slice(0,st.uLimit);
-  $('#tUse tbody').innerHTML=show.length?show.map(u=>`<tr><td>${esc(u.date)}</td><td>${esc(u.loc)}</td><td>${esc(u.cat)}</td><td>${esc(u.maker||'')}</td><td class="w" style="min-width:180px"><b>${esc(u.name)}</b></td><td class="n"><span class="big">${fmt(u.qty)}</span></td><td>${esc(u.purpose)}</td><td class="w" style="min-width:200px;font-size:14px">${esc(u.note)}</td><td class="muted">${esc(u.by||'')}</td><td><button class="btn ghost sm" data-uedit="${esc(u.id)}">수정</button></td></tr>`).join('')
+  $('#tUse tbody').innerHTML=show.length?show.map(u=>`<tr><td>${esc(u.date)}</td><td>${esc(u.loc)}</td><td>${esc(u.cat)}</td><td>${esc(u.maker||'')}</td><td class="w" style="min-width:180px"><b>${esc(u.name)}</b></td><td class="n"><span class="big">${fmt(u.qty)}</span></td><td>${esc(u.purpose)}</td><td class="w" style="min-width:200px;font-size:14px">${esc(u.note)}</td><td class="muted">${esc(u.by||'')}</td><td>${isAdmin()?`<button class="btn ghost sm" data-uedit="${esc(u.id)}">수정</button>`:''}</td></tr>`).join('')
     +(rows.length>show.length?`<tr><td colspan="10"><button class="btn ghost more" id="uMore">${rows.length-show.length}건 더 보기</button></td></tr>`:'')
     :`<tr><td colspan="10" class="empty">${loaded.u?'조건에 맞는 사용 기록이 없습니다.':'불러오는 중…'}</td></tr>`;
   $('#sumUse').innerHTML=`<span>기록 <b>${rows.length}</b> 건</span><span>사용 수량 합계 <b>${fmt(rows.reduce((s,u)=>s+num(u.qty),0))}</b> 개</span>`;
@@ -603,7 +604,7 @@ $('#tOrd').addEventListener('click',async e=>{
 $('#qLoc').addEventListener('change',()=>rUsage(items()));
 $('#qMk').addEventListener('change',()=>qHint());
 ['input','change'].forEach(ev=>{$('#qName').addEventListener(ev,()=>{qMkFill();qHint()});$('#qQty').addEventListener(ev,()=>qHint())});
-$('#qForm').addEventListener('submit',async e=>{e.preventDefault();
+$('#qForm').addEventListener('submit',async e=>{e.preventDefault();if(!isAdmin())return;
   const name=$('#qName').value.trim(),loc=$('#qLoc').value,maker=$('#qMk').value;const its=items();const it=its.find(i=>i.loc===loc&&i.name===name&&i.maker===maker)||its.find(i=>i.loc===loc&&i.name===name);
   const d={date:$('#qDate').value,loc,name,cat:it?it.cat:'',maker,qty:num($('#qQty').value),purpose:$('#qPur').value,note:$('#qNote').value.trim()};
   if(!d.qty)return;
@@ -611,7 +612,7 @@ $('#qForm').addEventListener('submit',async e=>{e.preventDefault();
 $('#uMon').addEventListener('change',e=>{st.um=e.target.value;render()});
 $('#uLoc').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.ul=b.dataset.ul;render()}});
 $('#uQ').addEventListener('input',e=>{st.uq=e.target.value;render()});
-$('#tUse').addEventListener('click',e=>{const b=e.target.closest('[data-uedit]');if(b){useForm(U.get(b.dataset.uedit));return}if(e.target.id==='uMore'){st.uLimit+=300;render()}});
+$('#tUse').addEventListener('click',e=>{const b=e.target.closest('[data-uedit]');if(b&&isAdmin()){useForm(U.get(b.dataset.uedit));return}if(e.target.id==='uMore'){st.uLimit+=300;render()}});
 $('#listCols').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;const ls=L();const k=b.dataset.del;const arr=ls[k].filter((_,i)=>i!==+b.dataset.i);await saveCfg({lists:{...ls,[k]:arr},min:C.min||{}})});
 $('#listCols').addEventListener('submit',async e=>{e.preventDefault();const f=e.target.closest('[data-add]');const v=f.querySelector('input').value.trim();if(!v)return;const ls=L();const k=f.dataset.add;if(ls[k].includes(v))return;await saveCfg({lists:{...ls,[k]:[...ls[k],v]},min:C.min||{}})});
 
