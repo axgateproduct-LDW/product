@@ -106,7 +106,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle;whi
 td.w{white-space:normal}
 td.n,th.n{text-align:right;white-space:nowrap}
 tbody tr:hover{background:var(--soft)}
-.noadm #tOrd :is(th,td):is(:nth-child(8),:nth-child(9),:nth-child(10),:nth-child(11),:nth-child(12),:nth-child(13),:nth-child(15)),.noadm #oInv,.noadm .adm-only{display:none}
+.noadm #tOrd :is(th,td):is(:nth-child(8),:nth-child(9),:nth-child(10),:nth-child(11),:nth-child(12),:nth-child(13),:nth-child(15)),.noadm #oInv,.noadm #newOrder,.noadm .adm-only{display:none}
 tr.click{cursor:pointer}
 .big{font:800 20px Archivo,sans-serif;font-stretch:112%}
 .muted{color:var(--grey);font-size:13px}
@@ -612,7 +612,7 @@ $('#sCat').addEventListener('change',e=>{st.cat=e.target.value;render()});
 $('#sQ').addEventListener('input',e=>{st.q=e.target.value;render()});
 $('#sMode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.mode=b.dataset.m;for(const x of $('#sMode').children)x.setAttribute('aria-pressed',x===b);render()});
 $('#tStock').addEventListener('click',e=>{const u=e.target.closest('[data-use]');if(u){e.stopPropagation();goUse(items().find(i=>i.k===u.dataset.use));return}const tr=e.target.closest('tr[data-k]');if(tr)itemView(tr.dataset.k)});
-$('#newOrder').addEventListener('click',()=>orderForm(null));
+$('#newOrder').addEventListener('click',()=>{if(isAdmin())orderForm(null)});
 $('#oSt').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.os=b.dataset.s;render()}});
 $('#oInv').addEventListener('change',e=>{st.oi=e.target.value;render()});
 $('#oVen').addEventListener('change',e=>{st.ov=e.target.value;render()});
