@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 118" width="1160" height="236"><defs><linearGradient id="axg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6921e"/><stop offset="1" stop-color="#e8412c"/></linearGradient></defs>
+<g fill="none" stroke="#231f20" stroke-width="12">
+<path d="M6 60V6H74V60M6 33H74"/>
+<path d="M270 6H202V54H270V33H238"/>
+<path d="M300 60V6H368V60M300 33H368"/>
+<path d="M392 6H472M432 6V60"/>
+<path d="M572 6H496V54H572M496 30H560"/>
+</g>
+<polygon fill="#231f20" points="98,0 114,0 139,30 114,60 98,60 123,30"/>
+<polygon fill="url(#axg)" points="180,0 162,0 137,30 162,60 180,60 155,30"/>
+<text x="572" y="110" text-anchor="end" fill="#f6921e" font-size="41" font-weight="500" font-family="'Segoe UI','Helvetica Neue',Roboto,Arial,sans-serif">Security and Beyond</text>
+</svg>
