@@ -106,6 +106,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle;whi
 td.w{white-space:normal}
 td.n,th.n{text-align:right;white-space:nowrap}
 tbody tr:hover{background:var(--soft)}
+.noadm #tOrd :is(th,td):is(:nth-child(8),:nth-child(9),:nth-child(10),:nth-child(11),:nth-child(12),:nth-child(13),:nth-child(15)),.noadm #oInv,.noadm .adm-only{display:none}
 tr.click{cursor:pointer}
 .big{font:800 20px Archivo,sans-serif;font-stretch:112%}
 .muted{color:var(--grey);font-size:13px}
@@ -465,7 +466,7 @@ function rOrders(){
     <td class="w">${f.map(x=>`<span class="tag warn">${esc(x)}</span>`).join(' ')}</td><td><button class="btn ghost sm" data-edit="${esc(o.id)}">수정</button></td></tr>`}).join('')
     :`<tr><td colspan="15" class="empty">${loaded.o?'조건에 맞는 발주가 없습니다.':'불러오는 중…'}</td></tr>`;
   const live=rows.filter(o=>o.status!=='취소');
-  $('#sumOrd').innerHTML=`<span>발주 <b>${rows.length}</b> 건</span><span>공급가액 합계(취소 제외) <b>${fmt(Math.round(live.reduce((s,o)=>s+(o.price?num(o.qty)*num(o.price):0),0)))}</b> 원</span><span>입고·계산서 칸을 누르면 바로 바뀝니다.</span>`;
+  $('#sumOrd').innerHTML=`<span>발주 <b>${rows.length}</b> 건</span><span class="adm-only">공급가액 합계(취소 제외) <b>${fmt(Math.round(live.reduce((s,o)=>s+(o.price?num(o.qty)*num(o.price):0),0)))}</b> 원</span><span class="adm-only">입고·계산서 칸을 누르면 바로 바뀝니다.</span>`;
 }
 function rUsage(its){
   $('#qForm').style.display=isAdmin()?'':'none';
@@ -508,6 +509,7 @@ function rLists(){
     ${ad?`<form class="add" data-add="${k}"><input aria-label="${LN[k]} 추가" placeholder="새 ${LN[k]}"><button class="btn sm">추가</button></form>`:'<p class="muted">목록 수정은 관리자만 할 수 있습니다.</p>'}</div>`).join('');
 }
 function render(){
+  document.body.classList.toggle('noadm',!isAdmin());
   if(!S)return;const its=items();kpi(its);
   for(const a of document.querySelectorAll('nav.tabs a')){if(a.dataset.v===st.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
   for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id==='v-'+st.view);
@@ -617,6 +619,7 @@ $('#oVen').addEventListener('change',e=>{st.ov=e.target.value;render()});
 $('#oYear').addEventListener('change',e=>{st.oy=e.target.value;render()});
 $('#oQ').addEventListener('input',e=>{st.oq=e.target.value;render()});
 $('#tOrd').addEventListener('click',async e=>{
+  if(!isAdmin())return;
   const ed=e.target.closest('[data-edit]');if(ed){orderForm(O.get(ed.dataset.edit));return}
   const r=e.target.closest('[data-recv]');if(r){const o=O.get(r.dataset.recv);const on=o.status!=='입고';
     await put('orders',o.id,{...o,status:on?'입고':'대기',recvDate:on?(o.recvDate||today()):o.recvDate||''},o,on?'입고 처리했습니다. 재고에 반영됩니다.':'입고 대기로 바꿨습니다.');return}
