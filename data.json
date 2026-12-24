@@ -3681,6 +3681,18 @@
    "note": "AXGATE-NF-8100 테스트 장비",
    "by": "LDW",
    "at": "2026-12-22T07:50:12.750Z"
+  },
+  "umy1ai1jw7ijv": {
+   "date": "2026-12-24",
+   "loc": "엑스게이트",
+   "name": "SX8200PRO NVMe 512GB",
+   "cat": "Nvme",
+   "maker": "ADATA",
+   "qty": 3,
+   "purpose": "판매용",
+   "note": "AXGATE-150 3대",
+   "by": "이동완",
+   "at": "2026-12-24T08:18:33.692Z"
   }
  },
  "config": {
