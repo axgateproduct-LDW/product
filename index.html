@@ -218,7 +218,7 @@ tr.click{cursor:pointer}
     <div class="exp" id="userSec">
       <h2>사용자 ID 관리</h2>
       <p>여기 등록된 ID만 로그인할 수 있습니다. 관리자는 사용자와 목록을 관리할 수 있습니다.</p>
-      <div class="scroll"><table id="tUsers"><thead><tr><th>ID</th><th>이름</th><th>권한</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="scroll"><table id="tUsers"><thead><tr><th>ID</th><th>이름</th><th>권한</th><th>비밀번호</th><th></th></tr></thead><tbody></tbody></table></div>
       <form class="add" id="uAdd" style="margin-top:10px;flex-wrap:wrap"><input id="nuId" placeholder="새 ID (영문·숫자)" aria-label="새 ID" required pattern="[A-Za-z0-9._-]+"><input id="nuName" placeholder="이름" aria-label="이름"><select id="nuRole" aria-label="권한" style="height:44px;border:1px solid var(--line);background:var(--bg)"><option value="user">사용자</option><option value="admin">관리자</option></select><button class="btn sm">ID 추가</button></form>
     </div>
     <div class="exp" id="ghSec">
@@ -244,7 +244,7 @@ tr.click{cursor:pointer}
 </main>
 
 <style>
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:20;overflow-y:auto}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:60;overflow-y:auto}
 .modal.on{display:flex}
 .box{background:var(--bg);border-top:6px solid var(--brand);width:min(760px,100%);padding:22px;border-radius:var(--r);box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
 .box h2{font-size:28px;margin-bottom:14px}
@@ -275,11 +275,25 @@ tr.click{cursor:pointer}
 #login input{width:100%;height:52px;border:1.5px solid var(--line);background:var(--soft);padding:0 14px;font-size:18px;border-radius:var(--r)}
 #login input:focus{outline:none;border-color:var(--red);background:var(--bg);box-shadow:0 0 0 4px rgba(246,146,30,.22)}
 #login .btn{width:100%;height:54px;margin-top:14px;font-size:17px}
-#lErr{color:var(--danger);font-weight:700;min-height:24px;margin-top:10px}
+#lErr,#pErr{color:var(--danger);font-weight:700;min-height:24px;margin-top:10px}
+#login form[hidden]{display:none}
+.rules{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--grey)}
+.rules li::before{content:'○ ';}
+.rules li.ok{color:#1a8a4a;font-weight:700}.rules li.ok::before{content:'✓ '}
+#login .linkbtn{color:var(--grey)}
 #login .foot{position:relative;color:rgba(255,255,255,.55);font-size:12px;letter-spacing:.08em}
 </style>
-<div id="login"><form id="lForm" autocomplete="off"><svg class="logo" viewBox="-4 -4 531 116" role="img" aria-label="AXGATE Security and Beyond"><use href="#axlogo"/></svg><h1>부품 재고 관리</h1><p class="muted">등록된 ID로 로그인하세요.</p>
-<label for="lId">ID</label><input id="lId" autocapitalize="off" spellcheck="false" required><button class="btn red">로그인</button><div id="lErr" role="alert"></div></form></div>
+<div id="login"><form id="lForm" autocomplete="off"><svg class="logo" viewBox="-4 -4 531 116" role="img" aria-label="AXGATE Security and Beyond"><use href="#axlogo"/></svg><h1>부품 재고 관리</h1><p class="muted">ID와 비밀번호를 입력하세요.</p>
+<label for="lId">ID</label><input id="lId" autocapitalize="off" spellcheck="false" autocomplete="username" required>
+<label for="lPw">비밀번호</label><input id="lPw" type="password" autocomplete="current-password" required>
+<button class="btn red">로그인</button><div id="lErr" role="alert"></div></form>
+<form id="pForm" autocomplete="off" hidden><svg class="logo" viewBox="-4 -4 531 116" role="img" aria-label="AXGATE"><use href="#axlogo"/></svg><h1>비밀번호 변경</h1>
+<p class="muted"><b id="pWho"></b> 님, 처음 로그인했거나 비밀번호가 초기화되었습니다. 사용할 새 비밀번호를 정하세요.</p>
+<label for="pNew">새 비밀번호</label><input id="pNew" type="password" autocomplete="new-password" required>
+<ul class="rules" id="pRules"></ul>
+<label for="pNew2">새 비밀번호 확인</label><input id="pNew2" type="password" autocomplete="new-password" required>
+<button class="btn red">변경하고 시작하기</button><div id="pErr" role="alert"></div>
+<p class="muted" style="margin-top:14px"><button type="button" class="linkbtn" id="pBack">다른 ID로 로그인</button> · <button type="button" class="linkbtn" data-gh>깃허브 연결 설정</button></p></form></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 <div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo">되돌리기</button></div>
 
@@ -506,7 +520,7 @@ function qHint(its){
 function rLists(){
   const ls=L();const ad=isAdmin();
   for(const id of ['#userSec','#listCols','#ghSec','#bkSec'])$(id).style.display=ad?'':'none';
-  $('#tUsers tbody').innerHTML=(S.users||[]).map(u=>`<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td><td>${u.role==='admin'?'관리자':'사용자'}</td><td>${u.id===me.id?'<span class="muted">현재 로그인</span>':`<button class="btn ghost sm" data-rmu="${esc(u.id)}">삭제</button>`}</td></tr>`).join('');
+  $('#tUsers tbody').innerHTML=(S.users||[]).map(u=>`<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td><td>${u.role==='admin'?'관리자':'사용자'}</td><td>${u.pw&&!u.mustChange?'설정됨':'<span class="muted">초기(0000)</span>'}</td><td><button class="btn ghost sm" data-rpw="${esc(u.id)}">비밀번호 초기화</button> ${u.id===me.id?'<span class="muted">현재 로그인</span>':`<button class="btn ghost sm" data-rmu="${esc(u.id)}">삭제</button>`}</td></tr>`).join('');
   $('#listCols').innerHTML=Object.keys(LN).map(k=>`<div><h3>${LN[k]}</h3><div class="chips">${ls[k].map((v,i)=>`<span>${esc(v)}${ad?`<button aria-label="${esc(v)} 삭제" data-del="${k}" data-i="${i}">✕</button>`:''}</span>`).join('')}</div>
     ${ad?`<form class="add" data-add="${k}"><input aria-label="${LN[k]} 추가" placeholder="새 ${LN[k]}"><button class="btn sm">추가</button></form>`:'<p class="muted">목록 수정은 관리자만 할 수 있습니다.</p>'}</div>`).join('');
 }
@@ -670,7 +684,10 @@ $('#bkLoad').addEventListener('change',async e=>{const f=e.target.files[0];e.tar
 $('#uAdd').addEventListener('submit',e=>{e.preventDefault();if(!isAdmin())return;if(!canWrite()){toast(RO);return}const id=$('#nuId').value.trim();if(!id)return;
   if(S.users.some(u=>u.id.toLowerCase()===id.toLowerCase())){toast('이미 있는 ID입니다.');return}
   setUsers([...S.users,{id,name:$('#nuName').value.trim()||id,role:$('#nuRole').value}],`사용자 추가: ${id}`);$('#nuId').value='';$('#nuName').value='';render();toast(`ID ${id} 를 추가했습니다.`)});
-$('#tUsers').addEventListener('click',e=>{const b=e.target.closest('[data-rmu]');if(!b||!isAdmin())return;if(!canWrite()){toast(RO);return}const prev=S.users.slice();const next=prev.filter(u=>u.id!==b.dataset.rmu);
+$('#tUsers').addEventListener('click',e=>{const r=e.target.closest('[data-rpw]');
+  if(r&&isAdmin()){if(!canWrite()){toast(RO);return}const id=r.dataset.rpw;if(!confirm(`${id} 의 비밀번호를 0000으로 초기화할까요? 다음 로그인 때 새 비밀번호를 정해야 합니다.`))return;
+    setUsers(S.users.map(x=>{if(x.id!==id)return x;const y={...x,mustChange:true};delete y.pw;return y}),`비밀번호 초기화: ${id}`);toast(`${id} 의 비밀번호를 0000으로 초기화했습니다.`);return}
+  const b=e.target.closest('[data-rmu]');if(!b||!isAdmin())return;if(!canWrite()){toast(RO);return}const prev=S.users.slice();const next=prev.filter(u=>u.id!==b.dataset.rmu);
   if(!next.some(u=>u.role==='admin')){toast('관리자가 최소 한 명은 있어야 합니다.');return}
   setUsers(next,`사용자 삭제: ${b.dataset.rmu}`);toast(`ID ${b.dataset.rmu} 를 삭제했습니다.`,()=>setUsers(prev,`되돌리기: 사용자 삭제 ${b.dataset.rmu}`))});
 
@@ -679,15 +696,41 @@ $('#qDate').value=today();
 opts($('#qLoc'),L().locs);opts($('#qPur'),L().purposes);
 S=loadCache();if(!S&&!ghReady())S=EMPTY();if(S){sync();persist()}
 route();
+/* ---------- 비밀번호 ---------- */
+const PW_IT=210000;
+const b64u=u=>{let r='';for(const c of u)r+=String.fromCharCode(c);return btoa(r)};
+const ub64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function pwHash(pw,salt,it){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+  return b64u(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},k,256)))}
+async function pwCheck(u,pw){if(!u.pw)return pw==='0000';try{return (await pwHash(pw,ub64(u.pw.s),u.pw.i))===u.pw.h}catch(e){return false}}
+const pwRules=pw=>[[pw.length>=7,'7자 이상'],[/[A-Z]/.test(pw),'영문 대문자'],[/[a-z]/.test(pw),'영문 소문자'],[/[^A-Za-z0-9]/.test(pw),'특수문자']];
+let pendingU=null;
+function showRules(){const v=$('#pNew').value;$('#pRules').innerHTML=pwRules(v).map(([ok,t])=>`<li class="${ok?'ok':''}">${t}</li>`).join('')}
+function showChange(u){pendingU=u;$('#lForm').hidden=true;$('#pForm').hidden=false;$('#pWho').textContent=u.name||u.id;$('#pNew').value='';$('#pNew2').value='';$('#pErr').textContent='';showRules();$('#pNew').focus()}
+function showLogin(){pendingU=null;$('#pForm').hidden=true;$('#lForm').hidden=false;$('#lPw').value='';$('#lId').focus()}
+$('#pNew').addEventListener('input',showRules);
+$('#pBack').addEventListener('click',showLogin);
+$('#pForm').addEventListener('submit',async e=>{e.preventDefault();const err=$('#pErr');const a=$('#pNew').value,b=$('#pNew2').value;
+  const miss=pwRules(a).filter(r=>!r[0]).map(r=>r[1]);
+  if(miss.length){err.textContent='비밀번호 조건을 확인하세요: '+miss.join(', ');return}
+  if(a!==b){err.textContent='새 비밀번호와 확인이 서로 다릅니다.';return}
+  if(!canWrite()){err.textContent='이 기기는 읽기 전용이라 새 비밀번호를 저장할 수 없습니다. 아래 깃허브 연결 설정에서 토큰을 넣은 뒤 다시 누르세요.';return}
+  const u=pendingU;if(!u)return;err.textContent='';
+  const salt=crypto.getRandomValues(new Uint8Array(16));const h=await pwHash(a,salt,PW_IT);
+  me=u;const nu={...u,pw:{s:b64u(salt),h,i:PW_IT},mustChange:false};
+  setUsers(S.users.map(x=>x.id===u.id?nu:x),`비밀번호 변경: ${u.id}`);
+  $('#pForm').hidden=true;$('#lForm').hidden=false;pendingU=null;enter(nu);toast('비밀번호를 바꿨습니다.')});
 function enter(u){me=u;try{sessionStorage.setItem(KEY+'-me',u.id)}catch(e){}
   $('#login').classList.add('off');$('#who').textContent=`${u.name||u.id} (${u.id})${u.role==='admin'?' · 관리자':''}`;
   status();refreshQ();route()}
-$('#lForm').addEventListener('submit',e=>{e.preventDefault();const id=$('#lId').value.trim();
+$('#lForm').addEventListener('submit',async e=>{e.preventDefault();const id=$('#lId').value.trim();
   if(!S){$('#lErr').textContent=ghReady()?'데이터를 불러오는 중입니다. 잠시 후 다시 시도하세요.':'먼저 깃허브 연결 설정을 하세요.';return}
-  const u=(S.users||[]).find(x=>x.id.toLowerCase()===id.toLowerCase());
-  if(!u){$('#lErr').textContent='등록되지 않은 ID입니다. 관리자에게 ID 등록을 요청하세요.';return}
-  $('#lErr').textContent='';$('#lId').value='';enter(u)});
-$('#logout').addEventListener('click',()=>{me=null;try{sessionStorage.removeItem(KEY+'-me')}catch(e){}$('#login').classList.remove('off');$('#lId').focus()});
+  const u=(S.users||[]).find(x=>x.id.toLowerCase()===id.toLowerCase());const pw=$('#lPw').value;
+  if(!u||!(await pwCheck(u,pw))){$('#lErr').textContent='ID 또는 비밀번호가 맞지 않습니다.';$('#lPw').value='';return}
+  $('#lErr').textContent='';$('#lId').value='';$('#lPw').value='';
+  if(!u.pw||u.mustChange){showChange(u);return}
+  enter(u)});
+$('#logout').addEventListener('click',()=>{me=null;showLogin();try{sessionStorage.removeItem(KEY+'-me')}catch(e){}$('#login').classList.remove('off');$('#lId').focus()});
 addEventListener('storage',e=>{if(e.key===KEY&&e.newValue&&!ops.length&&!saving){try{S=JSON.parse(e.newValue);sync();if(me)render()}catch(x){}}});
 status();tryRestore();if(!me)$('#lId').focus();
 if(ghReady())pull(true);
