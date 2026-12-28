@@ -222,10 +222,8 @@ tr.click{cursor:pointer}
       <form class="add" id="uAdd" style="margin-top:10px;flex-wrap:wrap"><input id="nuId" placeholder="새 ID (영문·숫자)" aria-label="새 ID" required pattern="[A-Za-z0-9._-]+"><input id="nuName" placeholder="이름" aria-label="이름"><select id="nuRole" aria-label="권한" style="height:44px;border:1px solid var(--line);background:var(--bg)"><option value="user">사용자</option><option value="admin">관리자</option></select><button class="btn sm">ID 추가</button></form>
     </div>
     <div class="exp" id="ghSec">
-      <h2>깃허브 연결</h2>
-      <p>데이터는 깃허브 저장소의 파일 하나에 저장되고, 모든 사용자가 같은 데이터를 봅니다. 저장할 때마다 커밋으로 남아서 깃허브에서 언제 누가 무엇을 바꿨는지 볼 수 있습니다. 저장하려면 PC마다 한 번씩 깃허브 토큰을 넣어야 합니다.</p>
-      <p class="muted" id="ghInfo"></p>
-      <button class="btn" data-gh>연결 설정 열기</button>
+      <h2>저장 방식</h2>
+      <p>데이터는 회사 전용 로그인 서버를 거쳐 <b>비공개</b> 깃허브 저장소에 저장됩니다. 저장할 때마다 커밋으로 남아서, 저장소의 Commits에서 언제 누가 무엇을 바꿨는지 볼 수 있습니다. 비밀번호는 서버에서 되돌릴 수 없는 형태로만 보관합니다.</p>
     </div>
     <div class="exp" id="bkSec">
       <h2>백업과 복원</h2>
@@ -293,7 +291,7 @@ tr.click{cursor:pointer}
 <ul class="rules" id="pRules"></ul>
 <label for="pNew2">새 비밀번호 확인</label><input id="pNew2" type="password" autocomplete="new-password" required>
 <button class="btn red">변경하고 시작하기</button><div id="pErr" role="alert"></div>
-<p class="muted" style="margin-top:14px"><button type="button" class="linkbtn" id="pBack">다른 ID로 로그인</button> · <button type="button" class="linkbtn" data-gh>깃허브 연결 설정</button></p></form></div>
+<p class="muted" style="margin-top:14px"><button type="button" class="linkbtn" id="pBack">다른 ID로 로그인</button></p></form></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 <div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo">되돌리기</button></div>
 
@@ -312,104 +310,67 @@ const DEF={cats:['CPU','Memory','SSD','Nvme','HDD','eMMC','USB','방열판','부
 const LN={cats:'품명',makers:'제조사',vendors:'거래처',locs:'보관 위치',purposes:'용도'};
 const O=new Map(),U=new Map();
 let C={lists:DEF,min:{}},loaded={o:true,u:true},me=null;
-const KEY='parts-inventory-v1',GKEY='parts-inventory-gh',QKEY='parts-inventory-ops';
+const KEY='parts-inventory-v1',QKEY='parts-inventory-ops',SKEY='parts-inventory-session';
 let S=null;
 const EMPTY=()=>({orders:{},uses:{},config:{},users:[{id:'admin',name:'관리자',role:'admin'}]});
 
-/* ---------- 깃허브 저장 ---------- */
-function ghDefault(){const h=location.hostname,d={owner:'',repo:'',branch:'main',path:'data.json',token:''};
-  if(h.endsWith('.github.io')){const seg=location.pathname.split('/').filter(Boolean)[0]||'';d.owner=h.split('.')[0];d.repo=seg&&!seg.includes('.')?seg:h}return d}
-function loadGH(){let g={};try{g=JSON.parse(localStorage.getItem(GKEY)||'{}')}catch(e){}const d=ghDefault();for(const k in d)if(g[k])d[k]=g[k];return d}
-function saveGH(){try{localStorage.setItem(GKEY,JSON.stringify(GH))}catch(e){}}
+/* ---------- 서버 저장 ---------- */
+const API_BASE='__WORKER_URL__'.replace(/\/+$/,'');
+function loadSess(){try{const x=JSON.parse(localStorage.getItem(SKEY)||'null');if(x&&x.exp>Date.now()&&!x.mc)return x}catch(e){}return null}
+function saveSess(x){SESS=x;try{x&&!x.mc?localStorage.setItem(SKEY,JSON.stringify(x)):localStorage.removeItem(SKEY)}catch(e){}}
 function loadOps(){try{return JSON.parse(localStorage.getItem(QKEY)||'[]')}catch(e){return[]}}
 function saveOps(){try{localStorage.setItem(QKEY,JSON.stringify(ops))}catch(e){}}
 function loadCache(){try{const t=localStorage.getItem(KEY);if(t){const d=JSON.parse(t);if(d&&typeof d.orders==='object')return d}}catch(e){}return null}
-let GH=loadGH(),ops=loadOps(),shaNow=null,lastJ='',saving=false,lastSync=0,lastPull=0,syncErr='',fT=null;
-const ghReady=()=>!!(GH.owner&&GH.repo);
-const canWrite=()=>!ghReady()||!!GH.token;
-const API='https://api.github.com';
+function clearLocal(){try{localStorage.removeItem(KEY);localStorage.removeItem(QKEY)}catch(e){}ops=[]}
+let SESS=loadSess(),ops=loadOps(),dataSha='',saving=false,lastSync=0,lastPull=0,syncErr='',fT=null;
+const ghReady=()=>true;
+const canWrite=()=>isAdmin();
 const enc=t=>{const b=new TextEncoder().encode(t);let r='';for(let i=0;i<b.length;i+=0x8000)r+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(r)};
-const dec=b=>new TextDecoder().decode(Uint8Array.from(atob(String(b).replace(/\s/g,'')),c=>c.charCodeAt(0)));
-const ghHead=()=>({Accept:'application/vnd.github+json',...(GH.token?{Authorization:'Bearer '+GH.token}:{})});
-const repoUrl=()=>`${API}/repos/${encodeURIComponent(GH.owner)}/${encodeURIComponent(GH.repo)}`;
-const cpath=()=>`${repoUrl()}/contents/${GH.path.split('/').map(encodeURIComponent).join('/')}`;
-async function ghErr(r){let m='';try{m=(await r.json()).message||''}catch(e){}const e=new Error(m||('HTTP '+r.status));e.status=r.status;return e}
-function ghMsg(e){const s=e&&e.status;if(s===401)return '토큰이 올바르지 않거나 만료됐습니다';if(s===403)return '권한이 없거나 깃허브 요청 한도를 넘었습니다';if(s===404)return '저장소나 브랜치를 찾을 수 없습니다';if(s===409||s===422)return '다른 사람의 저장과 겹쳤습니다';if(!s)return '인터넷 연결을 확인하세요';return (e.message||'오류')+' ('+s+')'}
-async function ghGet(){
-  if(!GH.token){const r=await fetch(`https://raw.githubusercontent.com/${encodeURIComponent(GH.owner)}/${encodeURIComponent(GH.repo)}/${encodeURIComponent(GH.branch)}/${GH.path}?t=${Date.now()}`,{cache:'no-store'});
-    if(r.status===404)return{D:null,sha:null};if(!r.ok)throw await ghErr(r);const t=await r.text();return{D:JSON.parse(t),sha:null,t}}
-  const r=await fetch(cpath()+'?ref='+encodeURIComponent(GH.branch)+'&t='+Date.now(),{headers:ghHead(),cache:'no-store'});
-  if(r.status===404)return{D:null,sha:null};if(!r.ok)throw await ghErr(r);
-  const j=await r.json();let t;
-  if(j.content)t=dec(j.content);else{const b=await fetch(`${repoUrl()}/git/blobs/${j.sha}`,{headers:ghHead(),cache:'no-store'});if(!b.ok)throw await ghErr(b);t=dec((await b.json()).content)}
-  return{D:JSON.parse(t),sha:j.sha,t}}
-async function ghPut(D,sha,msg){const body={message:msg,content:enc(JSON.stringify(D,null,1)),branch:GH.branch};if(sha)body.sha=sha;
-  const r=await fetch(cpath(),{method:'PUT',headers:{...ghHead(),'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!r.ok)throw await ghErr(r);return (await r.json()).content.sha}
+async function api(path,body){
+  let r;
+  try{r=await fetch(API_BASE+path,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(SESS?{Authorization:'Bearer '+SESS.token}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'})}
+  catch(e){const x=new Error('인터넷 연결을 확인하세요');x.status=0;throw x}
+  let j={};try{j=await r.json()}catch(e){}
+  if(r.status===401&&path!=='/login'&&path!=='/password'&&SESS)expired();
+  if(!r.ok){const x=new Error(j.error||('서버 오류 ('+r.status+')'));x.status=r.status;throw x}
+  return j}
+const ghMsg=e=>e&&e.message||'오류';
+function expired(){saveSess(null);me=null;S=null;clearLocal();showLogin();$('#login').classList.remove('off');$('#lErr').textContent='로그인이 만료되었습니다. 다시 로그인하세요.'}
 function applyOp(D,op){
   if(op.t==='rec'){D[op.col]=D[op.col]||{};if(op.data)D[op.col][op.id]=op.data;else delete D[op.col][op.id]}
-  else if(op.t==='config')D.config=op.v;else if(op.t==='users')D.users=op.v;
+  else if(op.t==='config')D.config=op.v;else if(op.t==='users')D.users=op.v.map(({reset,...u})=>u);
   else if(op.t==='all'){D.orders=op.v.orders||{};D.uses=op.v.uses||{};D.config=op.v.config||{};D.users=op.v.users||D.users}
   return D}
-function enqueue(op){if(!ghReady())return;op.m=(op.m||'수정')+(me?` (${me.id})`:'');ops.push(JSON.parse(JSON.stringify(op)));saveOps();status();clearTimeout(fT);fT=setTimeout(flush,400)}
+function enqueue(op){if(!me||!SESS)return;op.m=op.m||'수정';ops.push(JSON.parse(JSON.stringify(op)));saveOps();status();clearTimeout(fT);fT=setTimeout(flush,400)}
 async function flush(){
-  if(saving||!ops.length||!ghReady())return;if(!GH.token){status();return}
+  if(saving||!ops.length||!SESS)return;
   saving=true;syncErr='';status();
-  try{for(let i=0;;i++){
-      const g=await ghGet();const D=g.D||EMPTY();const batch=ops.slice();for(const op of batch)applyOp(D,op);
-      try{const ns=await ghPut(D,g.sha,batch[0].m+(batch.length>1?` 외 ${batch.length-1}건`:''));
-        ops.splice(0,batch.length);saveOps();shaNow=ns;lastSync=Date.now();adopt(D);break}
-      catch(e){if((e.status===409||e.status===422)&&i<5){await new Promise(r=>setTimeout(r,400+Math.random()*900));continue}throw e}}}
-  catch(e){syncErr=ghMsg(e);toast('깃허브에 저장하지 못했습니다: '+syncErr+'. 고친 내용은 이 PC에 보관했다가 다시 저장합니다.')}
+  try{const batch=ops.slice();const j=await api('/save',{ops:batch});ops.splice(0,batch.length);saveOps();dataSha=j.sha;lastSync=Date.now();adopt(j.data)}
+  catch(e){syncErr=ghMsg(e);
+    if(e.status>=400&&e.status<500){ops=[];saveOps();toast('저장하지 못했습니다: '+syncErr);saving=false;pull(true);return}
+    toast('저장하지 못했습니다: '+syncErr+'. 고친 내용은 이 기기에 보관했다가 다시 저장합니다.')}
   finally{saving=false;status();if(ops.length&&!syncErr){clearTimeout(fT);fT=setTimeout(flush,400)}}}
-function adopt(D){S=D;for(const op of ops)applyOp(S,op);sync();persist();lastJ='';
-  if(me){const u=S.users.find(x=>x.id===me.id);if(u)me=u}refreshQ();render();status();tryRestore()}
+function adopt(D){S=D;for(const op of ops)applyOp(S,op);sync();persist();
+  if(me){const u=S.users.find(x=>x.id===me.id);if(u)me=u;else{expired();return}}refreshQ();render();status();tryRestore()}
 async function pull(force){
-  if(!ghReady()){status();return}
-  if(ops.length){if(GH.token)flush();return}
+  if(!SESS)return;
+  if(ops.length){flush();return}
   if(saving)return;lastPull=Date.now();
-  try{const g=await ghGet();
-    if(ops.length||saving)return;
-    if(g.D===null){syncErr=`저장소에 ${GH.path} 파일이 없습니다`;
-      if(GH.token&&S){syncErr='';enqueue({t:'all',v:{orders:S.orders,uses:S.uses,config:S.config,users:S.users},m:'데이터 파일 처음 만들기'})}
-      else if(!S){S=EMPTY();sync();tryRestore()}
-      status();return}
-    if(force||!S||(g.sha?g.sha!==shaNow:g.t!==lastJ)){shaNow=g.sha;adopt(g.D);lastJ=g.t}
+  try{const j=await api('/data');if(ops.length||saving)return;
+    if(force||!S||j.sha!==dataSha){dataSha=j.sha;adopt(j.data)}
     lastSync=Date.now();syncErr='';status()}
-  catch(e){syncErr=ghMsg(e);status()}}
+  catch(e){if(e.status!==401){syncErr=ghMsg(e);status()}}}
 function status(){
   let t;const tm=lastSync?new Date(lastSync).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}):'';
-  if(!ghReady())t='깃허브 미연결 · 이 브라우저에만 저장';
-  else if(saving)t='깃허브에 저장 중…';
-  else if(ops.length)t=`저장 대기 ${ops.length}건`+(syncErr?' · '+syncErr:'')+(GH.token?'':' · 토큰 필요');
+  if(saving)t='저장 중…';
+  else if(ops.length)t=`저장 대기 ${ops.length}건`+(syncErr?' · '+syncErr:'');
   else if(syncErr)t='⚠ '+syncErr;
-  else t=`${GH.owner}/${GH.repo} · `+(tm?tm+' 동기화':'불러오는 중…')+(GH.token?'':' · 읽기 전용');
-  const s1=$('#sync');if(s1)s1.innerHTML=`<button type="button" class="linkbtn" data-gh>${esc(t)}</button>`;
-  const s2=$('#lSync');if(s2)s2.textContent=t;
-  const s3=$('#ghInfo');if(s3)s3.textContent=ghReady()?`연결된 저장소: ${GH.owner}/${GH.repo} (${GH.branch}) · 파일 ${GH.path} · ${GH.token?'이 PC는 저장 가능':'이 PC는 읽기 전용 (토큰 없음)'}`:'아직 연결되지 않았습니다.'}
-function ghForm(){
-  open(`<h2>깃허브 연결</h2><p class="muted">데이터는 저장소의 파일 하나에 저장됩니다. 토큰은 <b>이 PC의 이 브라우저</b>에만 보관되니 공용 PC에서는 넣지 마세요. 보기만 할 때는 토큰을 비워 둬도 됩니다.</p>
-  <form class="form" id="fg" autocomplete="off">
-   <label>소유자 (깃허브 계정·조직)<input id="gOwner" value="${esc(GH.owner)}" required placeholder="예: my-company"></label>
-   <label>저장소 이름<input id="gRepo" value="${esc(GH.repo)}" required placeholder="예: parts-inventory"></label>
-   <label>브랜치<input id="gBranch" value="${esc(GH.branch)}" required></label>
-   <label>데이터 파일<input id="gPath" value="${esc(GH.path)}" required></label>
-   <label class="full">개인 액세스 토큰<input id="gTok" type="password" autocomplete="off" placeholder="${GH.token?'저장된 토큰 있음 · 바꿀 때만 입력':'github_pat_로 시작하는 토큰'}"></label>
-  </form><p id="gMsg" role="status" style="min-height:24px"></p>
-  <div class="acts">${GH.token?'<button class="btn ghost left" id="gForget">이 PC에서 토큰 지우기</button>':''}<button class="btn ghost" data-close>닫기</button><button class="btn red" id="gSave">연결 확인 후 저장</button></div>`);
-  $('#gSave').onclick=async()=>{if(!$('#fg').reportValidity())return;const msg=$('#gMsg');
-    const c={owner:$('#gOwner').value.trim(),repo:$('#gRepo').value.trim(),branch:$('#gBranch').value.trim(),path:$('#gPath').value.trim().replace(/^\/+/,''),token:$('#gTok').value.trim()||GH.token};
-    msg.textContent='확인하는 중…';const old=GH;GH=c;
-    try{const r=await fetch(repoUrl(),{headers:ghHead(),cache:'no-store'});if(!r.ok)throw await ghErr(r);
-      const changed=old.owner!==c.owner||old.repo!==c.repo||old.branch!==c.branch||old.path!==c.path;
-      saveGH();shaNow=null;lastJ='';if(changed&&ops.length){ops=[];saveOps()}
-      close();toast(c.token?'깃허브에 연결했습니다. 이 PC에서 저장할 수 있습니다.':'깃허브에 연결했습니다 (읽기 전용).');await pull(true)}
-    catch(e){GH=old;msg.innerHTML=`<span style="color:var(--danger);font-weight:700">연결하지 못했습니다: ${esc(ghMsg(e))}</span>`}};
-  if(GH.token)$('#gForget').onclick=()=>{GH={...GH,token:''};saveGH();close();status();toast('이 PC에서 토큰을 지웠습니다. 이제 읽기 전용입니다.')}}
-document.addEventListener('click',e=>{if(e.target.closest('[data-gh]')){e.preventDefault();ghForm()}});
-function tryRestore(){if(me||!S)return;let sid=null;try{sid=sessionStorage.getItem(KEY+'-me')}catch(e){}const u=sid&&(S.users||[]).find(x=>x.id===sid);if(u)enter(u)}
+  else t=tm?tm+' 동기화 · 새로고침':'불러오는 중…';
+  const s1=$('#sync');if(s1)s1.innerHTML=`<button type="button" class="linkbtn" data-sync>${esc(t)}</button>`}
+document.addEventListener('click',e=>{if(e.target.closest('[data-sync]')){e.preventDefault();syncErr='';ops.length?flush():pull(true)}});
+function tryRestore(){if(me||!SESS||!S)return;const u=(S.users||[]).find(x=>x.id===SESS.user.id);if(u)enter(u)}
 function refreshQ(){const q1=$('#qLoc').value,q2=$('#qPur').value;opts($('#qLoc'),L().locs,null,q1);opts($('#qPur'),L().purposes,null,q2)}
-const RO='읽기 전용입니다. 저장하려면 깃허브 연결 설정에서 토큰을 넣으세요.';
+const RO='관리자만 할 수 있습니다.';
 function sync(){O.clear();U.clear();for(const[k,v]of Object.entries(S.orders||{}))O.set(k,{...v,id:k});for(const[k,v]of Object.entries(S.uses||{}))U.set(k,{...v,id:k});
   C={lists:{...DEF,...((S.config||{}).lists||{})},min:{...((S.config||{}).min||{})}};if(!S.users||!S.users.length)S.users=[{id:'admin',name:'관리자',role:'admin'}]}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){toast('브라우저에 저장하지 못했습니다. 백업 파일을 저장해 두세요.');return false}}
@@ -520,7 +481,7 @@ function qHint(its){
 function rLists(){
   const ls=L();const ad=isAdmin();
   for(const id of ['#userSec','#listCols','#ghSec','#bkSec'])$(id).style.display=ad?'':'none';
-  $('#tUsers tbody').innerHTML=(S.users||[]).map(u=>`<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td><td>${u.role==='admin'?'관리자':'사용자'}</td><td>${u.pw&&!u.mustChange?'설정됨':'<span class="muted">초기(0000)</span>'}</td><td><button class="btn ghost sm" data-rpw="${esc(u.id)}">비밀번호 초기화</button> ${u.id===me.id?'<span class="muted">현재 로그인</span>':`<button class="btn ghost sm" data-rmu="${esc(u.id)}">삭제</button>`}</td></tr>`).join('');
+  $('#tUsers tbody').innerHTML=(S.users||[]).map(u=>`<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td><td>${u.role==='admin'?'관리자':'사용자'}</td><td>${u.pwSet?'설정됨':'<span class="muted">초기(0000)</span>'}</td><td><button class="btn ghost sm" data-rpw="${esc(u.id)}">비밀번호 초기화</button> ${u.id===me.id?'<span class="muted">현재 로그인</span>':`<button class="btn ghost sm" data-rmu="${esc(u.id)}">삭제</button>`}</td></tr>`).join('');
   $('#listCols').innerHTML=Object.keys(LN).map(k=>`<div><h3>${LN[k]}</h3><div class="chips">${ls[k].map((v,i)=>`<span>${esc(v)}${ad?`<button aria-label="${esc(v)} 삭제" data-del="${k}" data-i="${i}">✕</button>`:''}</span>`).join('')}</div>
     ${ad?`<form class="add" data-add="${k}"><input aria-label="${LN[k]} 추가" placeholder="새 ${LN[k]}"><button class="btn sm">추가</button></form>`:'<p class="muted">목록 수정은 관리자만 할 수 있습니다.</p>'}</div>`).join('');
 }
@@ -546,7 +507,7 @@ async function put(col,id,data,prev,label){
 async function del(col,id,prev,label){if(!canWrite()){toast(RO);return}raw(col,id,null,label);toast(label,()=>raw(col,id,prev,'되돌리기: '+label))}
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 async function saveCfg(next,m){if(!canWrite()){toast(RO);return false}S.config=next;persist();sync();render();enqueue({t:'config',v:next,m:m||'목록 수정'});return true}
-function setUsers(arr,m){S.users=arr;persist();render();enqueue({t:'users',v:arr,m})}
+function setUsers(arr,m){S.users=arr;persist();render();enqueue({t:'users',v:arr.map(({pwSet,...u})=>u),m})}
 
 /* ---------- 모달 ---------- */
 const modal=$('#modal'),box=$('#box');let lastFocus=null;
@@ -673,7 +634,7 @@ $('#bkSave').addEventListener('click',()=>{dl(`부품_재고_백업_${today().re
 $('#bkLoad').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   if(!isAdmin()){$('#bkMsg').textContent='백업 파일 불러오기는 관리자만 할 수 있습니다.';return}if(!canWrite()){toast(RO);return}
   try{const d=JSON.parse(await f.text());if(!d||typeof d.orders!=='object'||typeof d.uses!=='object')throw 0;
-    if(!confirm(`백업 파일로 ${ghReady()?'깃허브의 ':''}데이터 전체를 바꿀까요? (발주 ${Object.keys(d.orders).length}건, 사용 기록 ${Object.keys(d.uses).length}건)`))return;
+    if(!confirm(`백업 파일로 서버의 데이터 전체를 바꿀까요? (발주 ${Object.keys(d.orders).length}건, 사용 기록 ${Object.keys(d.uses).length}건)`))return;
     const prev=S;S={orders:d.orders,uses:d.uses,config:d.config||{},users:Array.isArray(d.users)&&d.users.length?d.users:prev.users};
     if(!S.users.some(u=>u.id===me.id))S.users.push(me);persist();sync();render();
     const all=x=>({orders:x.orders,uses:x.uses,config:x.config,users:x.users});
@@ -686,7 +647,7 @@ $('#uAdd').addEventListener('submit',e=>{e.preventDefault();if(!isAdmin())return
   setUsers([...S.users,{id,name:$('#nuName').value.trim()||id,role:$('#nuRole').value}],`사용자 추가: ${id}`);$('#nuId').value='';$('#nuName').value='';render();toast(`ID ${id} 를 추가했습니다.`)});
 $('#tUsers').addEventListener('click',e=>{const r=e.target.closest('[data-rpw]');
   if(r&&isAdmin()){if(!canWrite()){toast(RO);return}const id=r.dataset.rpw;if(!confirm(`${id} 의 비밀번호를 0000으로 초기화할까요? 다음 로그인 때 새 비밀번호를 정해야 합니다.`))return;
-    setUsers(S.users.map(x=>{if(x.id!==id)return x;const y={...x,mustChange:true};delete y.pw;return y}),`비밀번호 초기화: ${id}`);toast(`${id} 의 비밀번호를 0000으로 초기화했습니다.`);return}
+    setUsers(S.users.map(x=>x.id===id?{...x,reset:true,pwSet:false}:x),`비밀번호 초기화: ${id}`);S.users=S.users.map(({reset,...x})=>x);toast(`${id} 의 비밀번호를 0000으로 초기화했습니다.`);return}
   const b=e.target.closest('[data-rmu]');if(!b||!isAdmin())return;if(!canWrite()){toast(RO);return}const prev=S.users.slice();const next=prev.filter(u=>u.id!==b.dataset.rmu);
   if(!next.some(u=>u.role==='admin')){toast('관리자가 최소 한 명은 있어야 합니다.');return}
   setUsers(next,`사용자 삭제: ${b.dataset.rmu}`);toast(`ID ${b.dataset.rmu} 를 삭제했습니다.`,()=>setUsers(prev,`되돌리기: 사용자 삭제 ${b.dataset.rmu}`))});
@@ -694,47 +655,42 @@ $('#tUsers').addEventListener('click',e=>{const r=e.target.closest('[data-rpw]')
 /* ---------- 초기화 ---------- */
 $('#qDate').value=today();
 opts($('#qLoc'),L().locs);opts($('#qPur'),L().purposes);
-S=loadCache();if(!S&&!ghReady())S=EMPTY();if(S){sync();persist()}
+if(SESS){S=loadCache();if(S)sync()}else clearLocal();
 route();
 /* ---------- 비밀번호 ---------- */
-const PW_IT=210000;
-const b64u=u=>{let r='';for(const c of u)r+=String.fromCharCode(c);return btoa(r)};
-const ub64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-async function pwHash(pw,salt,it){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
-  return b64u(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},k,256)))}
-async function pwCheck(u,pw){if(!u.pw)return pw==='0000';try{return (await pwHash(pw,ub64(u.pw.s),u.pw.i))===u.pw.h}catch(e){return false}}
 const pwRules=pw=>[[pw.length>=7,'7자 이상'],[/[A-Z]/.test(pw),'영문 대문자'],[/[a-z]/.test(pw),'영문 소문자'],[/[^A-Za-z0-9]/.test(pw),'특수문자']];
 let pendingU=null;
 function showRules(){const v=$('#pNew').value;$('#pRules').innerHTML=pwRules(v).map(([ok,t])=>`<li class="${ok?'ok':''}">${t}</li>`).join('')}
 function showChange(u){pendingU=u;$('#lForm').hidden=true;$('#pForm').hidden=false;$('#pWho').textContent=u.name||u.id;$('#pNew').value='';$('#pNew2').value='';$('#pErr').textContent='';showRules();$('#pNew').focus()}
-function showLogin(){pendingU=null;$('#pForm').hidden=true;$('#lForm').hidden=false;$('#lPw').value='';$('#lId').focus()}
+function showLogin(){pendingU=null;SESS&&SESS.mc&&saveSess(null);$('#pForm').hidden=true;$('#lForm').hidden=false;$('#lPw').value='';$('#lId').focus()}
 $('#pNew').addEventListener('input',showRules);
 $('#pBack').addEventListener('click',showLogin);
+function busy(f,on){const b=f.querySelector('.btn');b.disabled=on;b.style.opacity=on?.6:''}
+function startWith(j){saveSess({token:j.token,exp:j.exp,user:j.user});S=j.data;dataSha=j.sha;sync();persist();lastSync=Date.now();
+  const u=S.users.find(x=>x.id===j.user.id)||j.user;$('#pForm').hidden=true;$('#lForm').hidden=false;pendingU=null;enter(u)}
 $('#pForm').addEventListener('submit',async e=>{e.preventDefault();const err=$('#pErr');const a=$('#pNew').value,b=$('#pNew2').value;
   const miss=pwRules(a).filter(r=>!r[0]).map(r=>r[1]);
   if(miss.length){err.textContent='비밀번호 조건을 확인하세요: '+miss.join(', ');return}
   if(a!==b){err.textContent='새 비밀번호와 확인이 서로 다릅니다.';return}
-  if(!canWrite()){err.textContent='이 기기는 읽기 전용이라 새 비밀번호를 저장할 수 없습니다. 아래 깃허브 연결 설정에서 토큰을 넣은 뒤 다시 누르세요.';return}
-  const u=pendingU;if(!u)return;err.textContent='';
-  const salt=crypto.getRandomValues(new Uint8Array(16));const h=await pwHash(a,salt,PW_IT);
-  me=u;const nu={...u,pw:{s:b64u(salt),h,i:PW_IT},mustChange:false};
-  setUsers(S.users.map(x=>x.id===u.id?nu:x),`비밀번호 변경: ${u.id}`);
-  $('#pForm').hidden=true;$('#lForm').hidden=false;pendingU=null;enter(nu);toast('비밀번호를 바꿨습니다.')});
-function enter(u){me=u;try{sessionStorage.setItem(KEY+'-me',u.id)}catch(e){}
+  err.textContent='저장하는 중…';busy($('#pForm'),true);
+  try{const j=await api('/password',{pw:a});err.textContent='';startWith(j);toast('비밀번호를 바꿨습니다.')}
+  catch(x){err.textContent=x.status===401?'시간이 지나 다시 로그인해야 합니다.':x.message;if(x.status===401)setTimeout(showLogin,1500)}
+  finally{busy($('#pForm'),false)}});
+function enter(u){me=u;
   $('#login').classList.add('off');$('#who').textContent=`${u.name||u.id} (${u.id})${u.role==='admin'?' · 관리자':''}`;
   status();refreshQ();route()}
-$('#lForm').addEventListener('submit',async e=>{e.preventDefault();const id=$('#lId').value.trim();
-  if(!S){$('#lErr').textContent=ghReady()?'데이터를 불러오는 중입니다. 잠시 후 다시 시도하세요.':'먼저 깃허브 연결 설정을 하세요.';return}
-  const u=(S.users||[]).find(x=>x.id.toLowerCase()===id.toLowerCase());const pw=$('#lPw').value;
-  if(!u||!(await pwCheck(u,pw))){$('#lErr').textContent='ID 또는 비밀번호가 맞지 않습니다.';$('#lPw').value='';return}
-  $('#lErr').textContent='';$('#lId').value='';$('#lPw').value='';
-  if(!u.pw||u.mustChange){showChange(u);return}
-  enter(u)});
-$('#logout').addEventListener('click',()=>{me=null;showLogin();try{sessionStorage.removeItem(KEY+'-me')}catch(e){}$('#login').classList.remove('off');$('#lId').focus()});
+$('#lForm').addEventListener('submit',async e=>{e.preventDefault();const id=$('#lId').value.trim(),pw=$('#lPw').value;const err=$('#lErr');
+  err.textContent='확인하는 중…';busy($('#lForm'),true);
+  try{const j=await api('/login',{id,pw});err.textContent='';$('#lId').value='';$('#lPw').value='';
+    if(j.mustChange){SESS={token:j.token,exp:j.exp,user:j.user,mc:true};showChange(j.user);return}
+    startWith(j)}
+  catch(x){err.textContent=x.message;$('#lPw').value=''}
+  finally{busy($('#lForm'),false)}});
+$('#logout').addEventListener('click',()=>{if(ops.length&&!confirm('아직 서버에 저장되지 않은 내용이 있습니다. 그래도 로그아웃할까요?'))return;me=null;saveSess(null);S=null;clearLocal();showLogin();$('#login').classList.remove('off');$('#lId').focus()});
 addEventListener('storage',e=>{if(e.key===KEY&&e.newValue&&!ops.length&&!saving){try{S=JSON.parse(e.newValue);sync();if(me)render()}catch(x){}}});
 status();tryRestore();if(!me)$('#lId').focus();
-if(ghReady())pull(true);
-setInterval(()=>{if(document.visibilityState!=='visible')return;if(ops.length&&GH.token&&!saving){flush();return}if(Date.now()-lastPull>=(GH.token?30000:180000))pull()},15000);
+if(SESS)pull(true);
+setInterval(()=>{if(document.visibilityState!=='visible'||!SESS)return;if(ops.length&&!saving){flush();return}if(Date.now()-lastPull>=30000)pull()},15000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastPull>10000)pull()});
 addEventListener('online',()=>{syncErr='';ops.length?flush():pull()});
 addEventListener('beforeunload',e=>{if(ops.length||saving){e.preventDefault();e.returnValue=''}});
