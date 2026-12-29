@@ -315,7 +315,7 @@ let S=null;
 const EMPTY=()=>({orders:{},uses:{},config:{},users:[{id:'admin',name:'관리자',role:'admin'}]});
 
 /* ---------- 서버 저장 ---------- */
-const API_BASE='__WORKER_URL__'.replace(/\/+$/,'');
+const API_BASE='https://parts-inventory.axgate-product.workers.dev'.replace(/\/+$/,'');
 function loadSess(){try{const x=JSON.parse(localStorage.getItem(SKEY)||'null');if(x&&x.exp>Date.now()&&!x.mc)return x}catch(e){}return null}
 function saveSess(x){SESS=x;try{x&&!x.mc?localStorage.setItem(SKEY,JSON.stringify(x)):localStorage.removeItem(SKEY)}catch(e){}}
 function loadOps(){try{return JSON.parse(localStorage.getItem(QKEY)||'[]')}catch(e){return[]}}
